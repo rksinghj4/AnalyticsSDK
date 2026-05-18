@@ -1,0 +1,222 @@
+digraph AnalyticsSDK {
+  // ----- canvas -----
+  graph [
+    rankdir=TB,
+    bgcolor="#0F172A",
+    fontname="Helvetica",
+    fontcolor="#E2E8F0",
+    labelloc="t",
+    label=<<FONT POINT-SIZE="26"><B>AnalyticsSDK — High-Level Architecture</B></FONT><BR/><FONT POINT-SIZE="12" COLOR="#94A3B8">Android analytics SDK · com.raj.analytics · Kotlin + Coroutines + Room + Retrofit + WorkManager + Hilt</FONT>>,
+    pad=0.6,
+    nodesep=0.45,
+    ranksep=0.65,
+    splines=spline,
+    compound=true
+  ];
+  node  [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=12, color="#0B1220", fontcolor="#0B1220", penwidth=1.4];
+  edge  [color="#94A3B8", fontname="Helvetica", fontsize=10, fontcolor="#CBD5E1", penwidth=1.3, arrowsize=0.8];
+
+  // =========================================================
+  // Host app layer
+  // =========================================================
+  subgraph cluster_host {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Host App</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+    fontname="Helvetica";
+
+    app       [label="SampleApplication\n(@HiltAndroidApp)",                    fillcolor="#FDE68A"];
+    cfg_mod   [label="SampleAnalyticsModule\n@Provides AnalyticsConfig",         fillcolor="#FCD34D"];
+    callers   [label="Activities / ViewModels / Workers\nAnalytics.track / screen / identify", fillcolor="#FCA5A5", shape=note];
+  }
+
+  // =========================================================
+  // Public API
+  // =========================================================
+  subgraph cluster_api {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Public API · com.raj.analytics</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    facade    [label="Analytics (object)\nstatic facade · AtomicReference<Client>", fillcolor="#A7F3D0", shape=octagon];
+    iface     [label="api.AnalyticsClient\ntrack/screen/identify/flush/reset/optOut", fillcolor="#6EE7B7"];
+    cfg       [label="config.AnalyticsConfig\nwriteKey · endpoint · batchSize · flushIntervalMs · sampling", fillcolor="#86EFAC"];
+  }
+
+  // =========================================================
+  // Bootstrap / DI
+  // =========================================================
+  subgraph cluster_boot {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Bootstrap &amp; DI</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    bootstrap [label="AnalyticsBootstrap\nbuildHilt() / buildManual()", fillcolor="#DDD6FE"];
+    hilt      [label="AnalyticsModule (@Module)\n@InstallIn(SingletonComponent)\n20+ @Provides bindings", fillcolor="#C4B5FD"];
+    entry     [label="AnalyticsEntryPoint\nHiltWorkerFactoryEntryPoint", fillcolor="#A78BFA", fontcolor="#F8FAFC"];
+    impl      [label="AnalyticsClientImpl\n(internal)", fillcolor="#8B5CF6", fontcolor="#F8FAFC"];
+  }
+
+  // =========================================================
+  // Ingestion pipeline (hot path)
+  // =========================================================
+  subgraph cluster_pipeline {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Ingestion Pipeline · single-consumer SharedFlow</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    collector [label="EventCollector\nMutableSharedFlow<RawEvent>\n← <1 ms hand-off", fillcolor="#FED7AA"];
+    sampler   [label="Sampler\nsamplingRate gate",            fillcolor="#FDBA74"];
+    enricher  [label="EventEnricher\n+device/app/session context\n(Dispatchers.Default)", fillcolor="#FB923C", fontcolor="#0B1220"];
+    persister [label="EventPersister\nRoom write\n(Dispatchers.IO)", fillcolor="#F97316", fontcolor="#F8FAFC"];
+    pipeline  [label="IngestionPipeline\nwires SharedFlow → enrich → persist → signal", fillcolor="#EA580C", fontcolor="#F8FAFC", shape=component];
+  }
+
+  // =========================================================
+  // Identity / Session
+  // =========================================================
+  subgraph cluster_identity {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Identity &amp; Session</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    identity [label="IdentityManager\nanon/user IDs · traits",       fillcolor="#BAE6FD"];
+    session  [label="SessionManager\nforeground/background\ntimeout-based session id", fillcolor="#7DD3FC"];
+    lifecycle[label="AppLifecycleObserver\nAnalyticsStartupInitializer", fillcolor="#38BDF8", fontcolor="#0B1220"];
+  }
+
+  // =========================================================
+  // Persistence
+  // =========================================================
+  subgraph cluster_db {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Persistence · Room</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    room     [label="AnalyticsDatabase\nRoom v1 · schemaVersion guard", fillcolor="#FBCFE8", shape=cylinder];
+    eventDao [label="EventDao\nEventEntity (PENDING/FAILED/DEAD)",      fillcolor="#F9A8D4"];
+    sessDao  [label="SessionDao\nSessionEntity",                         fillcolor="#F472B6", fontcolor="#F8FAFC"];
+    propDao  [label="UserPropertyDao\nUserPropertyEntity",               fillcolor="#EC4899", fontcolor="#F8FAFC"];
+  }
+
+  // =========================================================
+  // Scheduling & flush
+  // =========================================================
+  subgraph cluster_sched {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Scheduling &amp; Upload</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    scheduler [label="FlushScheduler\nin-process (debounced)\n+ WorkManager periodic", fillcolor="#FECACA"];
+    worker    [label="FlushWorker\n(WorkManager, NetworkConnected)",        fillcolor="#FCA5A5"];
+    retry     [label="RetryPolicy\nexp backoff + jitter",                   fillcolor="#F87171", fontcolor="#F8FAFC"];
+    uploader  [label="Uploader\nbatch → Result {Success | Retry | Dead}\nidempotent eventIds", fillcolor="#EF4444", fontcolor="#F8FAFC"];
+  }
+
+  // =========================================================
+  // Networking
+  // =========================================================
+  subgraph cluster_net {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Networking · Retrofit + OkHttp</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    factory  [label="NetworkFactory\nbuild OkHttp + Retrofit",                fillcolor="#A5F3FC"];
+    api      [label="AnalyticsApi\nRetrofit interface",                       fillcolor="#67E8F9"];
+    okhttp   [label="OkHttpClient\nAuthInterceptor · UserAgent · Gzip",        fillcolor="#22D3EE", fontcolor="#0B1220"];
+    json     [label="AnalyticsJson\nkotlinx.serialization\nignoreUnknownKeys", fillcolor="#06B6D4", fontcolor="#F8FAFC"];
+  }
+
+  // =========================================================
+  // Meta / observability / util
+  // =========================================================
+  subgraph cluster_meta {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>Meta &amp; Util</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    counters [label="MetaCounters\ndropped · dead · uploaded",  fillcolor="#E9D5FF"];
+    metaRep  [label="MetaReporter\nperiodic self-event emit",   fillcolor="#D8B4FE"];
+    clock    [label="Clock / SystemClock",                       fillcolor="#C084FC", fontcolor="#F8FAFC"];
+    logger   [label="Logger · IdGen",                            fillcolor="#A855F7", fontcolor="#F8FAFC"];
+  }
+
+  // =========================================================
+  // External
+  // =========================================================
+  subgraph cluster_ext {
+    label=<<FONT POINT-SIZE="14" COLOR="#F8FAFC"><B>External</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+
+    backend  [label="Analytics Backend\nPOST /events", fillcolor="#FECDD3", shape=cds];
+  }
+
+  // =========================================================
+  // EDGES — host → facade
+  // =========================================================
+  callers -> facade [label="track / screen / identify", color="#F87171", penwidth=2.2];
+  app     -> bootstrap [label="Analytics.initialize()", color="#FBBF24", penwidth=2];
+  cfg_mod -> hilt   [label="binds AnalyticsConfig", style=dashed, color="#FBBF24"];
+
+  // Bootstrap wires
+  bootstrap -> hilt  [label="Hilt path",   color="#C4B5FD"];
+  bootstrap -> impl  [label="manual path", color="#C4B5FD", style=dashed];
+  hilt      -> entry [color="#A78BFA"];
+  entry     -> impl  [color="#A78BFA"];
+  impl      -> facade[label="install delegate", color="#A78BFA", style=dashed, dir=back];
+
+  // Facade → collector (hot path)
+  facade   -> collector [label="emit RawEvent", color="#FB923C", penwidth=2.4];
+
+  // Pipeline flow
+  collector -> pipeline  [color="#FED7AA"];
+  pipeline  -> sampler   [label="1", color="#FED7AA"];
+  sampler   -> enricher  [label="2", color="#FDBA74"];
+  enricher  -> persister [label="3", color="#FB923C"];
+  persister -> eventDao  [label="insert PENDING", color="#F97316", penwidth=2];
+  pipeline  -> scheduler [label="signal flush", color="#EA580C", style=dashed];
+
+  // Identity / session feeding enricher
+  identity  -> enricher [color="#7DD3FC"];
+  session   -> enricher [color="#7DD3FC"];
+  lifecycle -> session  [label="fg/bg events", color="#38BDF8"];
+
+  // DB structure
+  room -> eventDao;
+  room -> sessDao;
+  room -> propDao;
+  session  -> sessDao [style=dashed, color="#7DD3FC"];
+  impl     -> propDao [style=dashed, color="#A78BFA"];
+
+  // Scheduler → upload path
+  scheduler -> worker   [label="enqueue periodic\n+ one-shot", color="#FCA5A5"];
+  worker    -> uploader [label="batch ≤ batchSize", color="#F87171", penwidth=2];
+  scheduler -> uploader [label="in-process flush", color="#F87171"];
+  eventDao  -> uploader [label="read PENDING/FAILED", color="#F87171", style=dashed];
+  uploader  -> api      [color="#EF4444", penwidth=2];
+  api       -> okhttp   [color="#22D3EE"];
+  factory   -> okhttp   [style=dashed, color="#67E8F9"];
+  factory   -> api      [style=dashed, color="#67E8F9"];
+  json      -> api      [style=dashed, color="#06B6D4"];
+  okhttp    -> backend  [label="HTTPS POST", color="#FECDD3", penwidth=2.4];
+
+  // Upload result loop
+  uploader -> eventDao [label="ack: delete\nfail: mark FAILED/DEAD", color="#EF4444", style=dashed];
+  uploader -> retry    [label="classify", color="#EF4444"];
+  retry    -> scheduler[label="reschedule", color="#F87171", style=dashed];
+
+  // Meta wiring
+  persister -> counters [style=dashed, color="#D8B4FE"];
+  uploader  -> counters [style=dashed, color="#D8B4FE"];
+  sampler   -> counters [style=dashed, color="#D8B4FE"];
+  metaRep   -> collector[label="emit meta events", color="#D8B4FE"];
+  counters  -> metaRep  [color="#D8B4FE"];
+
+  // Config fan-out
+  cfg -> hilt      [style=dotted, color="#86EFAC"];
+  cfg -> sampler   [style=dotted, color="#86EFAC"];
+  cfg -> persister [style=dotted, color="#86EFAC"];
+  cfg -> scheduler [style=dotted, color="#86EFAC"];
+  cfg -> factory   [style=dotted, color="#86EFAC"];
+}

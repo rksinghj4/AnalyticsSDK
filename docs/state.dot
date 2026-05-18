@@ -1,0 +1,106 @@
+digraph EventStateMachine {
+  graph [
+    rankdir=LR,
+    bgcolor="#0F172A",
+    fontname="Helvetica",
+    fontcolor="#E2E8F0",
+    labelloc="t",
+    label=<<FONT POINT-SIZE="26"><B>EventEntity — State Machine</B></FONT><BR/><FONT POINT-SIZE="12" COLOR="#94A3B8">PENDING(0) → IN_FLIGHT(1) → (deleted on 2xx) | FAILED(2) → IN_FLIGHT | DEAD(3)</FONT><BR/><FONT POINT-SIZE="10" COLOR="#94A3B8">com.raj.analytics.internal.db.EventEntity · status column · indexed on (status, next_attempt_at, created_at)</FONT>>,
+    pad=0.7,
+    nodesep=1.2,
+    ranksep=1.8,
+    splines=spline,
+    overlap=false
+  ];
+  node  [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=13, color="#0B1220", fontcolor="#0B1220", penwidth=2];
+  edge  [color="#94A3B8", fontname="Helvetica", fontsize=10, fontcolor="#E2E8F0", penwidth=1.6, arrowsize=0.9];
+
+  // ===== entry/exit pseudo-states =====
+  start    [label="●", shape=circle, width=0.35, fixedsize=true, fillcolor="#F8FAFC", color="#F8FAFC", fontcolor="#0F172A"];
+  deleted  [label=<<B>DELETED</B><BR/><FONT POINT-SIZE="9">(row removed)</FONT>>, shape=doublecircle, fillcolor="#86EFAC", color="#86EFAC", penwidth=2];
+  purged   [label=<<B>PURGED</B><BR/><FONT POINT-SIZE="9">DEAD rows TTL-aged out</FONT>>, shape=doublecircle, fillcolor="#A7F3D0", color="#A7F3D0", penwidth=2];
+
+  // ===== states (color-coded by severity) =====
+  PENDING   [label=<<B>PENDING (0)</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="10">queued · eligible for next batch<BR ALIGN="LEFT"/>where status=0 AND next_attempt_at ≤ now()</FONT>>, fillcolor="#FED7AA"];
+  IN_FLIGHT [label=<<B>IN_FLIGHT (1)</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="10">claimed atomically by claimBatch()<BR ALIGN="LEFT"/>uploading via Retrofit/OkHttp</FONT>>, fillcolor="#FCD34D"];
+  FAILED    [label=<<B>FAILED (2)</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="10">retryable · attempt_count++<BR ALIGN="LEFT"/>next_attempt_at = backoff(attempt_count)</FONT>>, fillcolor="#FB923C", fontcolor="#0B1220"];
+  DEAD      [label=<<B>DEAD (3)</B><BR ALIGN="LEFT"/><FONT POINT-SIZE="10">terminal · counted in MetaCounters<BR ALIGN="LEFT"/>awaits TTL purge</FONT>>, fillcolor="#EF4444", fontcolor="#F8FAFC"];
+
+  // ===== layout pinning =====
+  // top row: entry → PENDING → IN_FLIGHT → DELETED
+  { rank=same; start; PENDING; IN_FLIGHT; deleted; }
+  // bottom row: FAILED → DEAD → PURGED (retry loops back up to IN_FLIGHT)
+  { rank=same; FAILED; DEAD; purged; }
+  // dropped flow on its own track above the main flow
+  { rank=min; start_drop; dropped; }
+
+  // ===== transitions =====
+  start -> PENDING [label=<<FONT COLOR="#FED7AA"><B>Persister.persist()</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">EventPersister.kt · ingestion path</FONT>>, color="#FED7AA", penwidth=2.4];
+
+  PENDING -> IN_FLIGHT [
+    label=<<FONT COLOR="#FCD34D"><B>EventDao.claimBatch()</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">UPDATE … SET status=1, next_attempt_at=now<BR/>WHERE status IN (0,2) AND next_attempt_at ≤ now LIMIT batchSize</FONT>>,
+    color="#FCD34D", penwidth=2.4
+  ];
+
+  IN_FLIGHT -> deleted [
+    label=<<FONT COLOR="#86EFAC"><B>Uploader.Result.Success</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">HTTP 2xx → dao.deleteByIds(ids)<BR/>idempotent: server dedupes by eventId</FONT>>,
+    color="#86EFAC", penwidth=2.4
+  ];
+
+  IN_FLIGHT -> FAILED [
+    label=<<FONT COLOR="#FB923C"><B>Result.Retry</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">429 · 5xx · IOException · timeout<BR/>RetryPolicy → exp backoff + jitter</FONT>>,
+    color="#FB923C", penwidth=2.4
+  ];
+
+  IN_FLIGHT -> DEAD [
+    label=<<FONT COLOR="#EF4444"><B>Result.Dead</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">400–499 (≠ 429) → permanent reject<BR/>schema mismatch · bad payload</FONT>>,
+    color="#EF4444", penwidth=2.4
+  ];
+
+  FAILED -> IN_FLIGHT [
+    label=<<FONT COLOR="#FCD34D"><B>retry tick</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">claimBatch() picks status=2<BR/>once next_attempt_at ≤ now</FONT>>,
+    color="#FCD34D", penwidth=2.0
+  ];
+
+  FAILED -> DEAD [
+    label=<<FONT COLOR="#EF4444"><B>attempt_count ≥ max</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">RetryPolicy gives up</FONT>>,
+    color="#EF4444", penwidth=2.0, style=dashed
+  ];
+
+  DEAD -> purged [
+    label=<<FONT COLOR="#A7F3D0"><B>TTL purge</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">DELETE FROM events<BR/>WHERE status=3 AND created_at &lt; olderThan</FONT>>,
+    color="#A7F3D0", penwidth=2.0, style=dashed
+  ];
+
+  // ===== process-crash recovery (the spicy one) =====
+  IN_FLIGHT -> PENDING [
+    label=<<FONT COLOR="#38BDF8"><B>resurrectInFlight()</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">process restart · FlushScheduler.start()<BR/>UPDATE … SET status=0 WHERE status=1<BR/>(orphan recovery — claim lost on kill)</FONT>>,
+    color="#38BDF8", penwidth=2.2, style=dashed, constraint=false
+  ];
+
+  // ===== silent-drop terminal (pre-DB) =====
+  start_drop [label="●", shape=circle, width=0.35, fixedsize=true, fillcolor="#F8FAFC", color="#F8FAFC", fontcolor="#0F172A"];
+  dropped    [label=<<B>DROPPED</B><BR/><FONT POINT-SIZE="9">never persisted</FONT>>, shape=doublecircle, fillcolor="#94A3B8", color="#94A3B8", penwidth=2];
+  start_drop -> dropped [
+    label=<<FONT COLOR="#94A3B8"><B>opt-out · sampler.shouldSample()=false · SharedFlow overflow</B></FONT><BR/><FONT POINT-SIZE="9" COLOR="#CBD5E1">MetaCounters.eventsSampledOut / eventsDropped++</FONT>>,
+    color="#94A3B8", penwidth=1.6
+  ];
+
+  // ===== legend =====
+  subgraph cluster_legend {
+    label=<<FONT POINT-SIZE="12" COLOR="#F8FAFC"><B>Legend</B></FONT>>;
+    style="rounded,filled";
+    fillcolor="#1E293B"; color="#334155"; penwidth=2;
+    fontname="Helvetica";
+
+    lg_pending  [label="active (queued / retrying)", fillcolor="#FED7AA", fontsize=10];
+    lg_inflight [label="in-flight (uploading)",        fillcolor="#FCD34D", fontsize=10];
+    lg_failed   [label="failed (retryable)",           fillcolor="#FB923C", fontsize=10];
+    lg_dead     [label="dead (terminal failure)",      fillcolor="#EF4444", fontcolor="#F8FAFC", fontsize=10];
+    lg_done     [label="success / purge",              fillcolor="#86EFAC", fontsize=10];
+    lg_drop     [label="dropped (pre-persist)",        fillcolor="#94A3B8", fontsize=10];
+    lg_recover  [label="crash-recovery edge",          fillcolor="#38BDF8", fontsize=10];
+
+    lg_pending  -> lg_inflight -> lg_failed -> lg_dead -> lg_done -> lg_drop -> lg_recover [style=invis];
+  }
+}

@@ -1,0 +1,396 @@
+digraph AnalyticsSequence {
+  graph [
+    bgcolor="#0F172A",
+    fontname="Helvetica",
+    fontcolor="#E2E8F0",
+    labelloc="t",
+    label=<<FONT POINT-SIZE="26"><B>AnalyticsSDK — Event Lifecycle Sequence</B></FONT><BR/><FONT POINT-SIZE="12" COLOR="#94A3B8">track() → SharedFlow → enrich → persist → flush → upload → ack/retry</FONT>>,
+    pad=0.6,
+    nodesep=0.25,
+    ranksep=0.30,
+    splines=false
+  ];
+  node  [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=11, color="#0B1220", fontcolor="#0B1220", penwidth=1.3];
+  edge  [fontname="Helvetica", fontsize=10, fontcolor="#E2E8F0", penwidth=1.6, arrowsize=0.9];
+
+  // =========================================================
+  // Lifeline headers — one cluster per actor, vertical chain
+  // =========================================================
+  // Each actor has: a colored header + invisible time-step nodes (t0..tN)
+  // We pin all headers to the same rank, and link tK across actors at the same rank.
+
+  // ---- caller ----
+  subgraph cluster_caller {
+    label=""; style=invis;
+    caller_h [label=<<B>Caller</B><BR/><FONT POINT-SIZE="9">Activity / VM</FONT>>, fillcolor="#FCA5A5", shape=box, penwidth=2];
+    caller_h -> c1 [style=invis]; c1 -> c2 [style=invis]; c2 -> c3 [style=invis]; c3 -> c4 [style=invis]; c4 -> c5 [style=invis]; c5 -> c6 [style=invis]; c6 -> c7 [style=invis]; c7 -> c8 [style=invis]; c8 -> c9 [style=invis]; c9 -> c10 [style=invis]; c10 -> c11 [style=invis]; c11 -> c12 [style=invis]; c12 -> c13 [style=invis]; c13 -> c14 [style=invis]; c14 -> c15 [style=invis]; c15 -> c16 [style=invis]; c16 -> c17 [style=invis]; c17 -> c18 [style=invis]; c18 -> c19 [style=invis];
+    c1  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c2  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c3  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c4  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c5  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c6  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c7  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c8  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c9  [label="", shape=point, color="#FCA5A5", width=0.08];
+    c10 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c11 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c12 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c13 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c14 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c15 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c16 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c17 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c18 [label="", shape=point, color="#FCA5A5", width=0.08];
+    c19 [label="", shape=point, color="#FCA5A5", width=0.08];
+  }
+
+  // ---- Analytics facade ----
+  subgraph cluster_facade {
+    label=""; style=invis;
+    facade_h [label=<<B>Analytics</B><BR/><FONT POINT-SIZE="9">facade</FONT>>, fillcolor="#A7F3D0", shape=octagon, penwidth=2];
+    facade_h -> f1 [style=invis]; f1 -> f2 [style=invis]; f2 -> f3 [style=invis]; f3 -> f4 [style=invis]; f4 -> f5 [style=invis]; f5 -> f6 [style=invis]; f6 -> f7 [style=invis]; f7 -> f8 [style=invis]; f8 -> f9 [style=invis]; f9 -> f10 [style=invis]; f10 -> f11 [style=invis]; f11 -> f12 [style=invis]; f12 -> f13 [style=invis]; f13 -> f14 [style=invis]; f14 -> f15 [style=invis]; f15 -> f16 [style=invis]; f16 -> f17 [style=invis]; f17 -> f18 [style=invis]; f18 -> f19 [style=invis];
+    f1  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f2  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f3  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f4  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f5  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f6  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f7  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f8  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f9  [label="", shape=point, color="#A7F3D0", width=0.08];
+    f10 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f11 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f12 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f13 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f14 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f15 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f16 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f17 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f18 [label="", shape=point, color="#A7F3D0", width=0.08];
+    f19 [label="", shape=point, color="#A7F3D0", width=0.08];
+  }
+
+  // ---- AnalyticsClientImpl ----
+  subgraph cluster_impl {
+    label=""; style=invis;
+    impl_h [label=<<B>AnalyticsClientImpl</B>>, fillcolor="#8B5CF6", fontcolor="#F8FAFC", shape=box, penwidth=2];
+    impl_h -> i1 [style=invis]; i1 -> i2 [style=invis]; i2 -> i3 [style=invis]; i3 -> i4 [style=invis]; i4 -> i5 [style=invis]; i5 -> i6 [style=invis]; i6 -> i7 [style=invis]; i7 -> i8 [style=invis]; i8 -> i9 [style=invis]; i9 -> i10 [style=invis]; i10 -> i11 [style=invis]; i11 -> i12 [style=invis]; i12 -> i13 [style=invis]; i13 -> i14 [style=invis]; i14 -> i15 [style=invis]; i15 -> i16 [style=invis]; i16 -> i17 [style=invis]; i17 -> i18 [style=invis]; i18 -> i19 [style=invis];
+    i1  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i2  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i3  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i4  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i5  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i6  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i7  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i8  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i9  [label="", shape=point, color="#8B5CF6", width=0.08];
+    i10 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i11 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i12 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i13 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i14 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i15 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i16 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i17 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i18 [label="", shape=point, color="#8B5CF6", width=0.08];
+    i19 [label="", shape=point, color="#8B5CF6", width=0.08];
+  }
+
+  // ---- EventCollector ----
+  subgraph cluster_collector {
+    label=""; style=invis;
+    col_h [label=<<B>EventCollector</B><BR/><FONT POINT-SIZE="9">SharedFlow</FONT>>, fillcolor="#FED7AA", shape=box, penwidth=2];
+    col_h -> co1 [style=invis]; co1 -> co2 [style=invis]; co2 -> co3 [style=invis]; co3 -> co4 [style=invis]; co4 -> co5 [style=invis]; co5 -> co6 [style=invis]; co6 -> co7 [style=invis]; co7 -> co8 [style=invis]; co8 -> co9 [style=invis]; co9 -> co10 [style=invis]; co10 -> co11 [style=invis]; co11 -> co12 [style=invis]; co12 -> co13 [style=invis]; co13 -> co14 [style=invis]; co14 -> co15 [style=invis]; co15 -> co16 [style=invis]; co16 -> co17 [style=invis]; co17 -> co18 [style=invis]; co18 -> co19 [style=invis];
+    co1  [label="", shape=point, color="#FED7AA", width=0.08];
+    co2  [label="", shape=point, color="#FED7AA", width=0.08];
+    co3  [label="", shape=point, color="#FED7AA", width=0.08];
+    co4  [label="", shape=point, color="#FED7AA", width=0.08];
+    co5  [label="", shape=point, color="#FED7AA", width=0.08];
+    co6  [label="", shape=point, color="#FED7AA", width=0.08];
+    co7  [label="", shape=point, color="#FED7AA", width=0.08];
+    co8  [label="", shape=point, color="#FED7AA", width=0.08];
+    co9  [label="", shape=point, color="#FED7AA", width=0.08];
+    co10 [label="", shape=point, color="#FED7AA", width=0.08];
+    co11 [label="", shape=point, color="#FED7AA", width=0.08];
+    co12 [label="", shape=point, color="#FED7AA", width=0.08];
+    co13 [label="", shape=point, color="#FED7AA", width=0.08];
+    co14 [label="", shape=point, color="#FED7AA", width=0.08];
+    co15 [label="", shape=point, color="#FED7AA", width=0.08];
+    co16 [label="", shape=point, color="#FED7AA", width=0.08];
+    co17 [label="", shape=point, color="#FED7AA", width=0.08];
+    co18 [label="", shape=point, color="#FED7AA", width=0.08];
+    co19 [label="", shape=point, color="#FED7AA", width=0.08];
+  }
+
+  // ---- IngestionPipeline ----
+  subgraph cluster_pipeline {
+    label=""; style=invis;
+    pipe_h [label=<<B>IngestionPipeline</B><BR/><FONT POINT-SIZE="9">single consumer</FONT>>, fillcolor="#EA580C", fontcolor="#F8FAFC", shape=component, penwidth=2];
+    pipe_h -> p1 [style=invis]; p1 -> p2 [style=invis]; p2 -> p3 [style=invis]; p3 -> p4 [style=invis]; p4 -> p5 [style=invis]; p5 -> p6 [style=invis]; p6 -> p7 [style=invis]; p7 -> p8 [style=invis]; p8 -> p9 [style=invis]; p9 -> p10 [style=invis]; p10 -> p11 [style=invis]; p11 -> p12 [style=invis]; p12 -> p13 [style=invis]; p13 -> p14 [style=invis]; p14 -> p15 [style=invis]; p15 -> p16 [style=invis]; p16 -> p17 [style=invis]; p17 -> p18 [style=invis]; p18 -> p19 [style=invis];
+    p1  [label="", shape=point, color="#EA580C", width=0.08];
+    p2  [label="", shape=point, color="#EA580C", width=0.08];
+    p3  [label="", shape=point, color="#EA580C", width=0.08];
+    p4  [label="", shape=point, color="#EA580C", width=0.08];
+    p5  [label="", shape=point, color="#EA580C", width=0.08];
+    p6  [label="", shape=point, color="#EA580C", width=0.08];
+    p7  [label="", shape=point, color="#EA580C", width=0.08];
+    p8  [label="", shape=point, color="#EA580C", width=0.08];
+    p9  [label="", shape=point, color="#EA580C", width=0.08];
+    p10 [label="", shape=point, color="#EA580C", width=0.08];
+    p11 [label="", shape=point, color="#EA580C", width=0.08];
+    p12 [label="", shape=point, color="#EA580C", width=0.08];
+    p13 [label="", shape=point, color="#EA580C", width=0.08];
+    p14 [label="", shape=point, color="#EA580C", width=0.08];
+    p15 [label="", shape=point, color="#EA580C", width=0.08];
+    p16 [label="", shape=point, color="#EA580C", width=0.08];
+    p17 [label="", shape=point, color="#EA580C", width=0.08];
+    p18 [label="", shape=point, color="#EA580C", width=0.08];
+    p19 [label="", shape=point, color="#EA580C", width=0.08];
+  }
+
+  // ---- Sampler + Enricher (combined column "Sampler/Enricher") ----
+  subgraph cluster_enrich {
+    label=""; style=invis;
+    enr_h [label=<<B>Sampler &amp; Enricher</B><BR/><FONT POINT-SIZE="9">+IdentityManager, SessionManager</FONT>>, fillcolor="#FB923C", shape=box, penwidth=2];
+    enr_h -> e1 [style=invis]; e1 -> e2 [style=invis]; e2 -> e3 [style=invis]; e3 -> e4 [style=invis]; e4 -> e5 [style=invis]; e5 -> e6 [style=invis]; e6 -> e7 [style=invis]; e7 -> e8 [style=invis]; e8 -> e9 [style=invis]; e9 -> e10 [style=invis]; e10 -> e11 [style=invis]; e11 -> e12 [style=invis]; e12 -> e13 [style=invis]; e13 -> e14 [style=invis]; e14 -> e15 [style=invis]; e15 -> e16 [style=invis]; e16 -> e17 [style=invis]; e17 -> e18 [style=invis]; e18 -> e19 [style=invis];
+    e1  [label="", shape=point, color="#FB923C", width=0.08];
+    e2  [label="", shape=point, color="#FB923C", width=0.08];
+    e3  [label="", shape=point, color="#FB923C", width=0.08];
+    e4  [label="", shape=point, color="#FB923C", width=0.08];
+    e5  [label="", shape=point, color="#FB923C", width=0.08];
+    e6  [label="", shape=point, color="#FB923C", width=0.08];
+    e7  [label="", shape=point, color="#FB923C", width=0.08];
+    e8  [label="", shape=point, color="#FB923C", width=0.08];
+    e9  [label="", shape=point, color="#FB923C", width=0.08];
+    e10 [label="", shape=point, color="#FB923C", width=0.08];
+    e11 [label="", shape=point, color="#FB923C", width=0.08];
+    e12 [label="", shape=point, color="#FB923C", width=0.08];
+    e13 [label="", shape=point, color="#FB923C", width=0.08];
+    e14 [label="", shape=point, color="#FB923C", width=0.08];
+    e15 [label="", shape=point, color="#FB923C", width=0.08];
+    e16 [label="", shape=point, color="#FB923C", width=0.08];
+    e17 [label="", shape=point, color="#FB923C", width=0.08];
+    e18 [label="", shape=point, color="#FB923C", width=0.08];
+    e19 [label="", shape=point, color="#FB923C", width=0.08];
+  }
+
+  // ---- EventPersister + EventDao + Room ----
+  subgraph cluster_db {
+    label=""; style=invis;
+    db_h [label=<<B>Persister + EventDao</B><BR/><FONT POINT-SIZE="9">Room (Dispatchers.IO)</FONT>>, fillcolor="#F9A8D4", shape=cylinder, penwidth=2];
+    db_h -> d1 [style=invis]; d1 -> d2 [style=invis]; d2 -> d3 [style=invis]; d3 -> d4 [style=invis]; d4 -> d5 [style=invis]; d5 -> d6 [style=invis]; d6 -> d7 [style=invis]; d7 -> d8 [style=invis]; d8 -> d9 [style=invis]; d9 -> d10 [style=invis]; d10 -> d11 [style=invis]; d11 -> d12 [style=invis]; d12 -> d13 [style=invis]; d13 -> d14 [style=invis]; d14 -> d15 [style=invis]; d15 -> d16 [style=invis]; d16 -> d17 [style=invis]; d17 -> d18 [style=invis]; d18 -> d19 [style=invis];
+    d1  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d2  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d3  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d4  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d5  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d6  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d7  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d8  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d9  [label="", shape=point, color="#F9A8D4", width=0.08];
+    d10 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d11 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d12 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d13 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d14 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d15 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d16 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d17 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d18 [label="", shape=point, color="#F9A8D4", width=0.08];
+    d19 [label="", shape=point, color="#F9A8D4", width=0.08];
+  }
+
+  // ---- FlushScheduler ----
+  subgraph cluster_sched {
+    label=""; style=invis;
+    sch_h [label=<<B>FlushScheduler</B><BR/><FONT POINT-SIZE="9">+ WorkManager</FONT>>, fillcolor="#FCA5A5", shape=box, penwidth=2];
+    sch_h -> s1 [style=invis]; s1 -> s2 [style=invis]; s2 -> s3 [style=invis]; s3 -> s4 [style=invis]; s4 -> s5 [style=invis]; s5 -> s6 [style=invis]; s6 -> s7 [style=invis]; s7 -> s8 [style=invis]; s8 -> s9 [style=invis]; s9 -> s10 [style=invis]; s10 -> s11 [style=invis]; s11 -> s12 [style=invis]; s12 -> s13 [style=invis]; s13 -> s14 [style=invis]; s14 -> s15 [style=invis]; s15 -> s16 [style=invis]; s16 -> s17 [style=invis]; s17 -> s18 [style=invis]; s18 -> s19 [style=invis];
+    s1  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s2  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s3  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s4  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s5  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s6  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s7  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s8  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s9  [label="", shape=point, color="#FCA5A5", width=0.08];
+    s10 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s11 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s12 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s13 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s14 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s15 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s16 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s17 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s18 [label="", shape=point, color="#FCA5A5", width=0.08];
+    s19 [label="", shape=point, color="#FCA5A5", width=0.08];
+  }
+
+  // ---- Uploader ----
+  subgraph cluster_uploader {
+    label=""; style=invis;
+    up_h [label=<<B>Uploader</B><BR/><FONT POINT-SIZE="9">Retrofit + OkHttp</FONT>>, fillcolor="#EF4444", fontcolor="#F8FAFC", shape=box, penwidth=2];
+    up_h -> u1 [style=invis]; u1 -> u2 [style=invis]; u2 -> u3 [style=invis]; u3 -> u4 [style=invis]; u4 -> u5 [style=invis]; u5 -> u6 [style=invis]; u6 -> u7 [style=invis]; u7 -> u8 [style=invis]; u8 -> u9 [style=invis]; u9 -> u10 [style=invis]; u10 -> u11 [style=invis]; u11 -> u12 [style=invis]; u12 -> u13 [style=invis]; u13 -> u14 [style=invis]; u14 -> u15 [style=invis]; u15 -> u16 [style=invis]; u16 -> u17 [style=invis]; u17 -> u18 [style=invis]; u18 -> u19 [style=invis];
+    u1  [label="", shape=point, color="#EF4444", width=0.08];
+    u2  [label="", shape=point, color="#EF4444", width=0.08];
+    u3  [label="", shape=point, color="#EF4444", width=0.08];
+    u4  [label="", shape=point, color="#EF4444", width=0.08];
+    u5  [label="", shape=point, color="#EF4444", width=0.08];
+    u6  [label="", shape=point, color="#EF4444", width=0.08];
+    u7  [label="", shape=point, color="#EF4444", width=0.08];
+    u8  [label="", shape=point, color="#EF4444", width=0.08];
+    u9  [label="", shape=point, color="#EF4444", width=0.08];
+    u10 [label="", shape=point, color="#EF4444", width=0.08];
+    u11 [label="", shape=point, color="#EF4444", width=0.08];
+    u12 [label="", shape=point, color="#EF4444", width=0.08];
+    u13 [label="", shape=point, color="#EF4444", width=0.08];
+    u14 [label="", shape=point, color="#EF4444", width=0.08];
+    u15 [label="", shape=point, color="#EF4444", width=0.08];
+    u16 [label="", shape=point, color="#EF4444", width=0.08];
+    u17 [label="", shape=point, color="#EF4444", width=0.08];
+    u18 [label="", shape=point, color="#EF4444", width=0.08];
+    u19 [label="", shape=point, color="#EF4444", width=0.08];
+  }
+
+  // ---- Backend ----
+  subgraph cluster_backend {
+    label=""; style=invis;
+    be_h [label=<<B>Backend</B><BR/><FONT POINT-SIZE="9">POST /events</FONT>>, fillcolor="#FECDD3", shape=cds, penwidth=2];
+    be_h -> b1 [style=invis]; b1 -> b2 [style=invis]; b2 -> b3 [style=invis]; b3 -> b4 [style=invis]; b4 -> b5 [style=invis]; b5 -> b6 [style=invis]; b6 -> b7 [style=invis]; b7 -> b8 [style=invis]; b8 -> b9 [style=invis]; b9 -> b10 [style=invis]; b10 -> b11 [style=invis]; b11 -> b12 [style=invis]; b12 -> b13 [style=invis]; b13 -> b14 [style=invis]; b14 -> b15 [style=invis]; b15 -> b16 [style=invis]; b16 -> b17 [style=invis]; b17 -> b18 [style=invis]; b18 -> b19 [style=invis];
+    b1  [label="", shape=point, color="#FECDD3", width=0.08];
+    b2  [label="", shape=point, color="#FECDD3", width=0.08];
+    b3  [label="", shape=point, color="#FECDD3", width=0.08];
+    b4  [label="", shape=point, color="#FECDD3", width=0.08];
+    b5  [label="", shape=point, color="#FECDD3", width=0.08];
+    b6  [label="", shape=point, color="#FECDD3", width=0.08];
+    b7  [label="", shape=point, color="#FECDD3", width=0.08];
+    b8  [label="", shape=point, color="#FECDD3", width=0.08];
+    b9  [label="", shape=point, color="#FECDD3", width=0.08];
+    b10 [label="", shape=point, color="#FECDD3", width=0.08];
+    b11 [label="", shape=point, color="#FECDD3", width=0.08];
+    b12 [label="", shape=point, color="#FECDD3", width=0.08];
+    b13 [label="", shape=point, color="#FECDD3", width=0.08];
+    b14 [label="", shape=point, color="#FECDD3", width=0.08];
+    b15 [label="", shape=point, color="#FECDD3", width=0.08];
+    b16 [label="", shape=point, color="#FECDD3", width=0.08];
+    b17 [label="", shape=point, color="#FECDD3", width=0.08];
+    b18 [label="", shape=point, color="#FECDD3", width=0.08];
+    b19 [label="", shape=point, color="#FECDD3", width=0.08];
+  }
+
+  // =========================================================
+  // Pin headers to the same top rank, AND force their left-to-right order
+  // via an invisible chain of edges between headers.
+  // =========================================================
+  { rank=same; caller_h; facade_h; impl_h; col_h; pipe_h; enr_h; db_h; sch_h; up_h; be_h; }
+  caller_h -> facade_h -> impl_h -> col_h -> pipe_h -> enr_h -> db_h -> sch_h -> up_h -> be_h [style=invis, weight=100];
+  // Same for every time-step row, so columns stay aligned across all rows.
+  c1  -> f1  -> i1  -> co1  -> p1  -> e1  -> d1  -> s1  -> u1  -> b1  [style=invis, weight=100];
+  c2  -> f2  -> i2  -> co2  -> p2  -> e2  -> d2  -> s2  -> u2  -> b2  [style=invis, weight=100];
+  c3  -> f3  -> i3  -> co3  -> p3  -> e3  -> d3  -> s3  -> u3  -> b3  [style=invis, weight=100];
+  c4  -> f4  -> i4  -> co4  -> p4  -> e4  -> d4  -> s4  -> u4  -> b4  [style=invis, weight=100];
+  c5  -> f5  -> i5  -> co5  -> p5  -> e5  -> d5  -> s5  -> u5  -> b5  [style=invis, weight=100];
+  c6  -> f6  -> i6  -> co6  -> p6  -> e6  -> d6  -> s6  -> u6  -> b6  [style=invis, weight=100];
+  c7  -> f7  -> i7  -> co7  -> p7  -> e7  -> d7  -> s7  -> u7  -> b7  [style=invis, weight=100];
+  c8  -> f8  -> i8  -> co8  -> p8  -> e8  -> d8  -> s8  -> u8  -> b8  [style=invis, weight=100];
+  c9  -> f9  -> i9  -> co9  -> p9  -> e9  -> d9  -> s9  -> u9  -> b9  [style=invis, weight=100];
+  c10 -> f10 -> i10 -> co10 -> p10 -> e10 -> d10 -> s10 -> u10 -> b10 [style=invis, weight=100];
+  c11 -> f11 -> i11 -> co11 -> p11 -> e11 -> d11 -> s11 -> u11 -> b11 [style=invis, weight=100];
+  c12 -> f12 -> i12 -> co12 -> p12 -> e12 -> d12 -> s12 -> u12 -> b12 [style=invis, weight=100];
+  c13 -> f13 -> i13 -> co13 -> p13 -> e13 -> d13 -> s13 -> u13 -> b13 [style=invis, weight=100];
+  c14 -> f14 -> i14 -> co14 -> p14 -> e14 -> d14 -> s14 -> u14 -> b14 [style=invis, weight=100];
+  c15 -> f15 -> i15 -> co15 -> p15 -> e15 -> d15 -> s15 -> u15 -> b15 [style=invis, weight=100];
+  c16 -> f16 -> i16 -> co16 -> p16 -> e16 -> d16 -> s16 -> u16 -> b16 [style=invis, weight=100];
+  c17 -> f17 -> i17 -> co17 -> p17 -> e17 -> d17 -> s17 -> u17 -> b17 [style=invis, weight=100];
+  c18 -> f18 -> i18 -> co18 -> p18 -> e18 -> d18 -> s18 -> u18 -> b18 [style=invis, weight=100];
+  c19 -> f19 -> i19 -> co19 -> p19 -> e19 -> d19 -> s19 -> u19 -> b19 [style=invis, weight=100];
+
+  // =========================================================
+  // Pin every time-step row to the same rank (this enforces left-to-right alignment)
+  // =========================================================
+  { rank=same; c1;  f1;  i1;  co1; p1;  e1;  d1;  s1;  u1;  b1;  }
+  { rank=same; c2;  f2;  i2;  co2; p2;  e2;  d2;  s2;  u2;  b2;  }
+  { rank=same; c3;  f3;  i3;  co3; p3;  e3;  d3;  s3;  u3;  b3;  }
+  { rank=same; c4;  f4;  i4;  co4; p4;  e4;  d4;  s4;  u4;  b4;  }
+  { rank=same; c5;  f5;  i5;  co5; p5;  e5;  d5;  s5;  u5;  b5;  }
+  { rank=same; c6;  f6;  i6;  co6; p6;  e6;  d6;  s6;  u6;  b6;  }
+  { rank=same; c7;  f7;  i7;  co7; p7;  e7;  d7;  s7;  u7;  b7;  }
+  { rank=same; c8;  f8;  i8;  co8; p8;  e8;  d8;  s8;  u8;  b8;  }
+  { rank=same; c9;  f9;  i9;  co9; p9;  e9;  d9;  s9;  u9;  b9;  }
+  { rank=same; c10; f10; i10; co10; p10; e10; d10; s10; u10; b10; }
+  { rank=same; c11; f11; i11; co11; p11; e11; d11; s11; u11; b11; }
+  { rank=same; c12; f12; i12; co12; p12; e12; d12; s12; u12; b12; }
+  { rank=same; c13; f13; i13; co13; p13; e13; d13; s13; u13; b13; }
+  { rank=same; c14; f14; i14; co14; p14; e14; d14; s14; u14; b14; }
+  { rank=same; c15; f15; i15; co15; p15; e15; d15; s15; u15; b15; }
+  { rank=same; c16; f16; i16; co16; p16; e16; d16; s16; u16; b16; }
+  { rank=same; c17; f17; i17; co17; p17; e17; d17; s17; u17; b17; }
+  { rank=same; c18; f18; i18; co18; p18; e18; d18; s18; u18; b18; }
+  { rank=same; c19; f19; i19; co19; p19; e19; d19; s19; u19; b19; }
+
+  // =========================================================
+  // Messages (the actual sequence) — horizontal arrows at each time step
+  // constraint=false so they don't influence layout, just decorate
+  // =========================================================
+
+  // 1: caller invokes facade
+  c1 -> f1 [label=<<B>1.</B> track(name, props)>, color="#FCA5A5", penwidth=2, constraint=false];
+
+  // 2: facade delegates to impl
+  f2 -> i2 [label=<<B>2.</B> delegate.track()>, color="#A7F3D0", penwidth=2, constraint=false];
+
+  // 3: impl builds RawEvent and offers it
+  i3 -> co3 [label=<<B>3.</B> RawEvent + collector.offer()>, color="#8B5CF6", fontcolor="#E2E8F0", penwidth=2, constraint=false];
+
+  // 4: collector returns immediately (non-suspending tryEmit)
+  co4 -> i4 [label=<<B>4.</B> tryEmit → true (≤1 ms)>, color="#FED7AA", style=dashed, constraint=false];
+  i4 -> f4  [style=dashed, color="#A7F3D0", arrowhead=none, constraint=false];
+  f4 -> c4  [label=<<B>5.</B> return>, style=dashed, color="#A7F3D0", constraint=false];
+
+  // ===== async hand-off boundary =====
+  // 6: pipeline coroutine consumes from SharedFlow
+  co6 -> p6 [label=<<B>6.</B> SharedFlow.collect (Dispatchers.Default)>, color="#FED7AA", penwidth=2, constraint=false];
+
+  // 7: opt-out / sampler decision
+  p7 -> e7 [label=<<B>7.</B> sampler.shouldSample()>, color="#EA580C", fontcolor="#E2E8F0", penwidth=2, constraint=false];
+  e7 -> p7 [label=<<B>8.</B> true/false (else drop + meta)>, color="#FB923C", style=dashed, constraint=false];
+
+  // 9: enrich
+  p9 -> e9 [label=<<B>9.</B> enricher.enrich(raw)>, color="#EA580C", fontcolor="#E2E8F0", penwidth=2, constraint=false];
+  e9 -> p9 [label=<<B>10.</B> +device/app/identity/session>, color="#FB923C", style=dashed, constraint=false];
+
+  // 11: persist
+  p11 -> d11 [label=<<B>11.</B> persister.persist() → insert PENDING>, color="#EA580C", fontcolor="#E2E8F0", penwidth=2, constraint=false];
+  d11 -> p11 [label=<<B>12.</B> rowId>, color="#F9A8D4", style=dashed, constraint=false];
+
+  // 13: signal scheduler
+  p13 -> s13 [label=<<B>13.</B> scheduler.onEventPersisted()>, color="#EA580C", fontcolor="#E2E8F0", penwidth=2, constraint=false];
+
+  // 14: scheduler checks pending count vs batchSize
+  s14 -> d14 [label=<<B>14.</B> dao.countPending() ≥ batchSize?>, color="#FCA5A5", penwidth=2, constraint=false];
+  d14 -> s14 [label=<<B>15.</B> count>, color="#F9A8D4", style=dashed, constraint=false];
+
+  // 16: signal → flushOnce (mutex)
+  s15 -> s15 [label=<<B>16.</B> signal.tryEmit() · flushLock.withLock>, color="#FCA5A5", penwidth=2, constraint=false];
+
+  // 17: claim batch
+  s16 -> d16 [label=<<B>17.</B> dao.claimBatch() → IN_FLIGHT>, color="#FCA5A5", penwidth=2, constraint=false];
+  d16 -> s16 [label=<<B>18.</B> List&lt;EventEntity&gt;>, color="#F9A8D4", style=dashed, constraint=false];
+
+  // 19: uploader.upload
+  s17 -> u17 [label=<<B>19.</B> uploader.upload(batch)>, color="#FCA5A5", penwidth=2, constraint=false];
+
+  // 20: HTTPS POST /events
+  u17 -> b17 [label=<<B>20.</B> POST /events (Retrofit · OkHttp · gzip)>, color="#EF4444", fontcolor="#FECACA", penwidth=2.4, constraint=false];
+  b17 -> u17 [label=<<B>21.</B> 200 OK · 4xx · 5xx · timeout>, color="#FECDD3", style=dashed, constraint=false];
+
+  // 22: classify
+  u18 -> s18 [label=<<B>22.</B> Result.{Success | Retry | Dead}>, color="#EF4444", penwidth=2, constraint=false];
+
+  // 23: apply to DAO
+  s18 -> d18 [label=<<B>23.</B> Success → delete rows · Retry → FAILED · Dead → DEAD>, color="#FCA5A5", penwidth=2, constraint=false];
+
+  // 24: meta + retry schedule (loop)
+  s19 -> s19 [label=<<B>24.</B> RetryPolicy backoff · enqueue OneTime WorkManager>, color="#FCA5A5", penwidth=2, constraint=false];
+}
